@@ -523,76 +523,24 @@ class ToolRegistry:
 
 
 class CommandApprover:
-    """Handles command confirmation and auto-approval logic."""
+    """Require fresh confirmation before each command."""
 
     def __init__(self, quiet: bool = False):
-        self.auto_approved_commands: set[str] = set()
         self.quiet = quiet
 
-    def get_command_base(self, command: str) -> str:
-        """Extract the base command from a full command string."""
-        return command.strip().split()[0] if command.strip() else ''
-
-    def confirm_command(self, command: str) -> bool:
-        """Show confirmation prompt and handle auto-approval logic."""
-        base_command = self.get_command_base(command)
-
-        # Check if this command type is already auto-approved
-        if base_command in self.auto_approved_commands:
-            return True
-
-        # Show confirmation prompt with terminal notification
-        print('\a', end='')  # Bell character to trigger OS notification
-        prompt = f"Run? (Enter/y/n/a for auto-approve '{base_command}'): "
-        try:
-            response = input(prompt).strip().lower()
-
-            if response == '' or response == 'y':
-                return True
-            elif response == 'a':
-                self.auto_approved_commands.add(base_command)
-                if not self.quiet:
-                    print(f"Auto-approved all '{base_command}' commands for this session")
-                return True
-            else:
-                if not self.quiet:
-                    print('Command cancelled')
-                return False
-        except (EOFError, KeyboardInterrupt):
-            if not self.quiet:
-                print('\nCommand cancelled')
-            return False
-
-    def confirm_python_code(self) -> bool:
-        """Handle Python code confirmation (always requires approval)."""
+    def confirm_command(self) -> bool:
         print('\a', end='')  # Bell character to trigger OS notification
         try:
             response = input('Run? (Enter/y/n): ').strip().lower()
-            if response != '' and response != 'y':
-                if not self.quiet:
-                    print('Command cancelled')
-                return False
-            return True
         except (EOFError, KeyboardInterrupt):
             if not self.quiet:
                 print('\nCommand cancelled')
             return False
-
-    def show_auto_approvals(self):
-        """Show current auto-approved commands."""
-        if self.auto_approved_commands:
-            approved = ', '.join(sorted(self.auto_approved_commands))
-            if not self.quiet:
-                print(f'Auto-approved commands: {approved}')
-        else:
-            if not self.quiet:
-                print('No auto-approved commands')
-
-    def clear_auto_approvals(self):
-        """Clear all auto-approved commands."""
-        self.auto_approved_commands.clear()
+        if response in ('', 'y'):
+            return True
         if not self.quiet:
-            print('Cleared all auto-approvals')
+            print('Command cancelled')
+        return False
 
 
 # ============================================================================
@@ -1031,13 +979,12 @@ class OSAgent:
         - Uses shell=True to support full shell syntax (pipes, redirects, etc.)
         - User confirmation is REQUIRED before execution (primary security control)
         - Commands are displayed to user exactly as they will be executed
-        - Auto-approval is per-command-base (e.g., 'ls' approved ≠ 'rm' approved)
 
         Warning: This executes arbitrary shell commands. The user confirmation
         prompt is the security boundary. Review commands carefully before approval.
         """
         print(f'\n>>> Bash({command})')
-        if not self.command_approver.confirm_command(command):
+        if not self.command_approver.confirm_command():
             return {'error': 'Command cancelled by user'}
 
         try:
@@ -1071,7 +1018,7 @@ class OSAgent:
     def python_interpreter(self, code: str) -> dict:
         """Execute Python code with user confirmation."""
         print(f'\n>>> {self.sandbox.label}({code!r})')
-        if not self.command_approver.confirm_python_code():
+        if not self.command_approver.confirm_command():
             return {'error': 'Command cancelled by user'}
 
         result = self.sandbox.execute(code)
@@ -1147,9 +1094,7 @@ class OSAgent:
             self._execute_single_query(initial_query)
             return
 
-        self._print_output(
-            "Operating System Support - Type 'exit' to quit, '!show' for auto-approvals, '!clear' to clear auto-approvals"
-        )
+        self._print_output("Operating System Support - Type 'exit' to quit")
 
         while True:
             try:
@@ -1160,11 +1105,8 @@ class OSAgent:
 
             if user_query.lower() == 'exit':
                 break
-            elif user_query == '!show':
-                self.command_approver.show_auto_approvals()
-                continue
-            elif user_query == '!clear':
-                self.command_approver.clear_auto_approvals()
+            if user_query in ('!show', '!clear'):
+                self._print_output('Each command requires fresh approval.')
                 continue
 
             self._execute_single_query(user_query)

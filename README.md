@@ -130,8 +130,6 @@ Options:
 When running in interactive mode:
 
 - `exit` - Quit the application
-- `!show` - Display currently auto-approved commands
-- `!clear` - Clear all auto-approved commands
 
 ## Examples
 
@@ -195,7 +193,7 @@ The sandbox does **not** restrict shell commands — those still require user co
 
 - **All commands require user confirmation** before execution - this is the primary security boundary
 - Commands are displayed exactly as they will be executed - review them carefully
-- Auto-approval is per-command-base (e.g., approving `ls` does NOT approve `rm`)
+- Each command requires fresh approval, including a command you approved earlier.
 
 ### API Key Security
 

@@ -1,6 +1,16 @@
 import unittest
+from unittest.mock import patch
 
-from oss import SandboxMode, create_sandbox
+from oss import CommandApprover, SandboxMode, create_sandbox
+
+
+class CommandApprovalTests(unittest.TestCase):
+    def test_requires_fresh_confirmation_for_a_repeated_shell_command(self):
+        approver = CommandApprover(quiet=True)
+        with patch('builtins.input', side_effect=['y', 'n']) as prompt:
+            self.assertTrue(approver.confirm_command())
+            self.assertFalse(approver.confirm_command())
+        self.assertEqual(prompt.call_count, 2)
 
 
 class MontySandboxTests(unittest.TestCase):
